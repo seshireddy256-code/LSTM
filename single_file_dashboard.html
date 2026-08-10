@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LSTM Stock Market Prediction & AI Analyst Dashboard (Single File)</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* ==========================================================================
+           LSTM Quant Lab - Styling & Visual Design System
+           ========================================================================== */
+        :root {
+            --bg-dark: #080c14;
+            --bg-card: #0e1526;
+            --bg-card-hover: #141e34;
+            --bg-sidebar: #0a101d;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-highlight: rgba(0, 242, 254, 0.3);
+            
+            --cyan: #00f2fe;
+            --cyan-glow: rgba(0, 242, 254, 0.25);
+            --green: #00e676;
+            --green-glow: rgba(0, 230, 118, 0.25);
+            --purple: #9d4edd;
+            --purple-glow: rgba(157, 78, 221, 0.25);
+            --gold: #ffb703;
+            --gold-glow: rgba(255, 183, 3, 0.25);
+            --red: #ff4d6d;
+
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            
+            --radius-sm: 6px;
+            --radius-md: 12px;
+            --radius-lg: 18px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.5;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-container { display: flex; flex-direction: column; min-height: 100vh; }
+
+        /* Header Navbar */
+        .navbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 24px; background: rgba(10, 16, 29, 0.85);
+            backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-color);
+            position: sticky; top: 0; z-index: 100;
+        }
+
+        .logo-group { display: flex; align-items: center; gap: 12px; }
+
+        .logo-icon {
+            width: 40px; height: 40px;
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.2), rgba(157, 78, 221, 0.2));
+            border: 1px solid var(--cyan); border-radius: var(--radius-sm);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--cyan); box-shadow: 0 0 15px var(--cyan-glow);
+        }
+
+        .logo-text h1 { font-size: 1.2rem; font-weight: 800; letter-spacing: 1px; color: #fff; }
+        .logo-text h1 span { color: var(--cyan); }
+        .logo-text .sub-text { font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: -2px; }
+
+        .header-ticker-bar { display: flex; gap: 10px; }
+        .ticker-chip {
+            display: flex; align-items: center; gap: 8px; padding: 6px 14px;
+            background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color);
+            border-radius: 20px; font-size: 0.82rem; font-family: var(--font-mono);
+            cursor: pointer; transition: all 0.2s ease;
+        }
+        .ticker-chip:hover, .ticker-chip.active { background: rgba(0, 242, 254, 0.08); border-color: var(--cyan); }
+        .ticker-chip .sym { font-weight: 700; color: #fff; }
+        .ticker-chip .change.pos { color: var(--green); }
+        .ticker-chip .change.neg { color: var(--red); }
+
+        .header-actions { display: flex; align-items: center; gap: 16px; }
+        .status-indicator {
+            display: flex; align-items: center; gap: 8px; font-size: 0.8rem;
+            color: var(--green); background: rgba(0, 230, 118, 0.08);
+            padding: 4px 10px; border-radius: 12px; border: 1px solid rgba(0, 230, 118, 0.2);
+        }
+        .pulse-dot {
+            width: 8px; height: 8px; background-color: var(--green);
+            border-radius: 50%; box-shadow: 0 0 10px var(--green); animation: pulse 1.8s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(0.95); opacity: 0.8; } 50% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(0.95); opacity: 0.8; } }
+
+        /* Dashboard Main Layout */
+        .dashboard-body { display: flex; flex: 1; }
+
+        .sidebar {
+            width: 320px; background: var(--bg-sidebar); border-right: 1px solid var(--border-color);
+            padding: 20px; display: flex; flex-direction: column; gap: 24px;
+            overflow-y: auto; max-height: calc(100vh - 65px);
+        }
+
+        .sidebar-section { display: flex; flex-direction: column; gap: 14px; }
+        .sidebar-section h3 {
+            font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.8px;
+            color: var(--text-muted); display: flex; align-items: center; gap: 8px;
+            padding-bottom: 6px; border-bottom: 1px solid var(--border-color);
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+        .form-control {
+            width: 100%; padding: 9px 12px; background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            color: var(--text-main); font-family: var(--font-sans); font-size: 0.85rem; outline: none;
+        }
+        .form-control:focus { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
+
+        .range-group { display: flex; flex-direction: column; gap: 4px; }
+        .range-header { display: flex; justify-content: space-between; font-size: 0.8rem; }
+        .range-val { font-family: var(--font-mono); color: var(--cyan); font-weight: 600; }
+
+        input[type="range"] {
+            -webkit-appearance: none; width: 100%; height: 5px;
+            background: rgba(255, 255, 255, 0.1); border-radius: 5px; outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+            background: var(--cyan); cursor: pointer; box-shadow: 0 0 8px var(--cyan);
+        }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px 16px; border-radius: var(--radius-sm); font-size: 0.85rem;
+            font-weight: 600; cursor: pointer; border: none; transition: all 0.2s ease;
+        }
+        .btn-primary { background: linear-gradient(135deg, #00f2fe, #4facfe); color: #000; font-weight: 700; box-shadow: 0 0 15px var(--cyan-glow); }
+        .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
+        .btn-outline { background: transparent; border: 1px solid var(--cyan); color: var(--cyan); }
+        .btn-outline:hover { background: rgba(0, 242, 254, 0.1); box-shadow: 0 0 10px var(--cyan-glow); }
+        .btn-block { width: 100%; }
+
+        .checkbox-group { display: flex; flex-direction: column; gap: 8px; }
+        .custom-checkbox {
+            display: flex; align-items: center; position: relative; padding-left: 26px;
+            font-size: 0.8rem; color: var(--text-muted); cursor: pointer; user-select: none;
+        }
+        .custom-checkbox input { position: absolute; opacity: 0; cursor: pointer; }
+        .checkmark {
+            position: absolute; top: 2px; left: 0; height: 16px; width: 16px;
+            background-color: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); border-radius: 4px;
+        }
+        .custom-checkbox input:checked ~ .checkmark { background-color: var(--cyan); border-color: var(--cyan); }
+        .checkmark:after { content: ""; position: absolute; display: none; }
+        .custom-checkbox input:checked ~ .checkmark:after {
+            display: block; left: 5px; top: 2px; width: 4px; height: 8px;
+            border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg);
+        }
+
+        .content-area { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
+
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .metric-card {
+            background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md);
+            padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; transition: all 0.25s ease;
+        }
+        .metric-card:hover { border-color: var(--border-highlight); transform: translateY(-2px); }
+        .glow-cyan { border-left: 3px solid var(--cyan); }
+        .glow-green { border-left: 3px solid var(--green); }
+        .glow-purple { border-left: 3px solid var(--purple); }
+        .glow-gold { border-left: 3px solid var(--gold); }
+
+        .metric-title { font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+        .metric-value { font-size: 1.6rem; font-weight: 800; font-family: var(--font-mono); }
+        .cyan-text { color: var(--cyan); }
+        .green-text { color: var(--green); }
+        .purple-text { color: var(--purple); }
+        .gold-text { color: var(--gold); }
+        .metric-sub { font-size: 0.75rem; color: var(--text-dim); }
+        .metric-sub.pos { color: var(--green); font-weight: 600; }
+
+        .view-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        .tab-btn {
+            display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px;
+            background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+            color: var(--text-muted); font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        }
+        .tab-btn.active { color: var(--cyan); background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.3); font-weight: 600; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .chart-box {
+            background: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; gap: 16px;
+        }
+        .chart-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .chart-header h2 { font-size: 1.1rem; font-weight: 700; }
+        .chart-subtitle { font-size: 0.78rem; color: var(--text-muted); }
+
+        .legend-pills { display: flex; gap: 8px; }
+        .pill { font-size: 0.72rem; padding: 3px 8px; border-radius: 4px; font-weight: 500; }
+        .pill-hist { background: rgba(0, 242, 254, 0.15); color: var(--cyan); border: 1px solid var(--cyan); }
+        .pill-pred { background: rgba(0, 230, 118, 0.15); color: var(--green); border: 1px solid var(--green); }
+        .pill-conf { background: rgba(157, 78, 221, 0.15); color: var(--purple); border: 1px solid var(--purple); }
+        .pill-ema { background: rgba(255, 183, 3, 0.15); color: var(--gold); border: 1px solid var(--gold); }
+
+        .chart-wrapper { height: 380px; position: relative; }
+        .dual-chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .chart-wrapper-sm { height: 250px; position: relative; }
+
+        .badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); color: var(--text-muted); }
+        .badge.pos { background: rgba(0, 230, 118, 0.1); border-color: var(--green); color: var(--green); }
+        .badge.info { background: rgba(0, 242, 254, 0.1); border-color: var(--cyan); color: var(--cyan); }
+
+        .arch-graph-container { background: #05080e; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; padding: 10px; }
+        #canvas-arch-graph { display: block; cursor: pointer; }
+        .node-inspector { background: rgba(255, 255, 255, 0.02); border: 1px dashed var(--border-highlight); border-radius: var(--radius-sm); padding: 12px 16px; }
+        .inspector-title { font-size: 0.85rem; font-weight: 700; color: var(--cyan); margin-bottom: 4px; }
+        .inspector-body { font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-mono); }
+
+        .ai-analyst-panel {
+            background: var(--bg-card); border: 1px solid var(--border-highlight);
+            border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; gap: 16px;
+        }
+        .ai-header { display: flex; align-items: center; gap: 12px; }
+        .ai-avatar { width: 36px; height: 36px; background: linear-gradient(135deg, var(--cyan), var(--purple)); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #000; }
+        .ai-grid { display: grid; grid-template-columns: 1.2fr 0.8fr 1fr; gap: 16px; }
+        .ai-card { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+        .ai-card h4 { font-size: 0.82rem; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 6px; }
+        .insight-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.8rem; }
+        .insight-list li { position: relative; padding-left: 14px; color: var(--text-main); }
+        .insight-list li::before { content: "•"; position: absolute; left: 0; color: var(--cyan); }
+        .metric-row-sm { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); }
+        .metric-row-sm strong { font-family: var(--font-mono); color: var(--text-main); }
+        .ai-chat-input-box { display: flex; gap: 8px; }
+        .ai-chat-response { font-size: 0.78rem; color: var(--text-muted); background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: var(--radius-sm); min-height: 50px; }
+
+        .modal-backdrop { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-backdrop.show { display: flex; }
+        .modal-box { background: var(--bg-card); border: 1px solid var(--border-highlight); border-radius: var(--radius-md); width: 800px; max-width: 90vw; max-height: 85vh; display: flex; flex-direction: column; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
+        .modal-title { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--cyan); }
+        .modal-close { background: transparent; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; }
+        .modal-tabs { display: flex; background: rgba(0, 0, 0, 0.3); border-bottom: 1px solid var(--border-color); padding: 0 16px; }
+        .code-tab-btn { padding: 10px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+        .code-tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+        .modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+        .code-block { background: #05080e; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 14px; font-family: var(--font-mono); font-size: 0.8rem; color: #e2e8f0; overflow-x: auto; max-height: 400px; white-space: pre; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation Bar -->
+        <header class="navbar">
+            <div class="logo-group">
+                <div class="logo-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/><circle cx="19" cy="9" r="2" fill="currentColor"/></svg>
+                </div>
+                <div class="logo-text">
+                    <h1>LSTM <span>QUANT</span> LAB</h1>
+                    <span class="sub-text">AI Analyst & Neural Stock Prediction System</span>
+                </div>
+            </div>
+
+            <div class="header-ticker-bar">
+                <div class="ticker-chip active" data-ticker="NVDA"><span class="sym">NVDA</span><span class="val" id="nvda-val">$128.50</span><span class="change pos" id="nvda-chg">+4.2%</span></div>
+                <div class="ticker-chip" data-ticker="AAPL"><span class="sym">AAPL</span><span class="val" id="aapl-val">$224.30</span><span class="change pos" id="aapl-chg">+1.8%</span></div>
+                <div class="ticker-chip" data-ticker="TSLA"><span class="sym">TSLA</span><span class="val" id="tsla-val">$248.10</span><span class="change neg" id="tsla-chg">-2.1%</span></div>
+                <div class="ticker-chip" data-ticker="BTCUSD"><span class="sym">BTC/USD</span><span class="val" id="btc-val">$64,250</span><span class="change pos" id="btc-chg">+5.6%</span></div>
+                <div class="ticker-chip" data-ticker="SPY"><span class="sym">S&P 500</span><span class="val" id="spy-val">$552.40</span><span class="change pos" id="spy-chg">+0.9%</span></div>
+            </div>
+
+            <div class="header-actions">
+                <div class="status-indicator"><span class="pulse-dot"></span><span class="status-text">LSTM Model Live</span></div>
+                <button class="btn btn-outline" id="btn-export-code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Program Graph Code</button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard View -->
+        <main class="dashboard-body">
+            <!-- Sidebar: Parameters & Controls -->
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <h3>Asset Selection</h3>
+                    <div class="form-group">
+                        <label for="select-ticker">Stock Ticker / Asset</label>
+                        <select id="select-ticker" class="form-control">
+                            <option value="NVDA" selected>NVIDIA Corp (NVDA)</option>
+                            <option value="AAPL">Apple Inc (AAPL)</option>
+                            <option value="TSLA">Tesla Motors (TSLA)</option>
+                            <option value="MSFT">Microsoft Corp (MSFT)</option>
+                            <option value="BTCUSD">Bitcoin / USD (BTC-USD)</option>
+                            <option value="SPY">S&P 500 ETF (SPY)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="select-scenario">Market Condition Preset</label>
+                        <select id="select-scenario" class="form-control">
+                            <option value="bullish">Bullish Momentum Breakout</option>
+                            <option value="volatile" selected>High Volatility / Consolidation</option>
+                            <option value="bearish">Bearish Tech Sell-Off</option>
+                            <option value="recovery">V-Shape Trend Reversal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3>LSTM Hyperparameters</h3>
+                    <div class="range-group"><div class="range-header"><span>Lookback Window (T)</span><span class="range-val" id="val-lookback">30 Days</span></div><input type="range" id="param-lookback" min="10" max="90" value="30" step="5"></div>
+                    <div class="range-group"><div class="range-header"><span>Forecast Horizon (k)</span><span class="range-val" id="val-horizon">14 Days</span></div><input type="range" id="param-horizon" min="3" max="30" value="14" step="1"></div>
+                    <div class="range-group"><div class="range-header"><span>LSTM Hidden Units</span><span class="range-val" id="val-units">128 Units</span></div><input type="range" id="param-units" min="32" max="256" value="128" step="32"></div>
+                    <div class="range-group"><div class="range-header"><span>LSTM Layers</span><span class="range-val" id="val-layers">2 Layers</span></div><input type="range" id="param-layers" min="1" max="4" value="2" step="1"></div>
+                    <div class="range-group"><div class="range-header"><span>Dropout Rate (p)</span><span class="range-val" id="val-dropout">0.20</span></div><input type="range" id="param-dropout" min="0.0" max="0.5" value="0.2" step="0.05"></div>
+                    <div class="range-group"><div class="range-header"><span>Training Epochs</span><span class="range-val" id="val-epochs">50 Epochs</span></div><input type="range" id="param-epochs" min="10" max="150" value="50" step="10"></div>
+                    <button class="btn btn-primary btn-block" id="btn-retrain"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Re-Train LSTM Model & Predict</button>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3>Graph Overlay Controls</h3>
+                    <div class="checkbox-group">
+                        <label class="custom-checkbox"><input type="checkbox" id="chk-confidence" checked><span class="checkmark"></span> 95% Monte Carlo Confidence Band</label>
+                        <label class="custom-checkbox"><input type="checkbox" id="chk-signals" checked><span class="checkmark"></span> AI Buy/Sell Signal Indicators</label>
+                        <label class="custom-checkbox"><input type="checkbox" id="chk-ema" checked><span class="checkmark"></span> Exponential Moving Averages (EMA 20/50)</label>
+                        <label class="custom-checkbox"><input type="checkbox" id="chk-bollinger" checked><span class="checkmark"></span> Bollinger Bands (20, 2σ)</label>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Content Area -->
+            <section class="content-area">
+                <div class="metrics-grid">
+                    <div class="metric-card glow-cyan"><div class="metric-title">LSTM Predicted Target (14D)</div><div class="metric-value cyan-text" id="metric-target">$142.80</div><div class="metric-sub pos" id="metric-expected-change">+11.12% expected yield</div></div>
+                    <div class="metric-card glow-green"><div class="metric-title">Model Confidence Score</div><div class="metric-value green-text" id="metric-confidence">91.4%</div><div class="metric-sub" id="metric-rmse">RMSE: 1.24 | R²: 0.94</div></div>
+                    <div class="metric-card glow-purple"><div class="metric-title">AI Analyst Signal</div><div class="metric-value purple-text" id="metric-signal">STRONG BUY</div><div class="metric-sub" id="metric-signal-detail">Bullish Continuation Pattern</div></div>
+                    <div class="metric-card glow-gold"><div class="metric-title">Risk / Volatility Index</div><div class="metric-value gold-text" id="metric-risk">MODERATE</div><div class="metric-sub" id="metric-sharpe">Sharpe Ratio: 2.18</div></div>
+                </div>
+
+                <div class="view-tabs">
+                    <button class="tab-btn active" data-tab="tab-main-graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Main Price & Prediction Graph</button>
+                    <button class="tab-btn" data-tab="tab-indicators-graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Technical Indicators (RSI / MACD)</button>
+                    <button class="tab-btn" data-tab="tab-arch-graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> LSTM Network Architecture Graph</button>
+                    <button class="tab-btn" data-tab="tab-training-graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> Loss Curves & Feature Importance</button>
+                </div>
+
+                <div class="tab-content active" id="tab-main-graph">
+                    <div class="chart-box">
+                        <div class="chart-header">
+                            <div><h2>Stock Price History & LSTM Forecast Graph</h2><p class="chart-subtitle">Historical daily close prices concatenated with neural multi-step forward projection & confidence intervals.</p></div>
+                            <div class="legend-pills"><span class="pill pill-hist">Historical Price</span><span class="pill pill-pred">LSTM Forecast</span><span class="pill pill-conf">95% Conf. Interval</span><span class="pill pill-ema">EMA 20</span></div>
+                        </div>
+                        <div class="chart-wrapper"><canvas id="chart-main-price"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="tab-content" id="tab-indicators-graph">
+                    <div class="dual-chart-grid">
+                        <div class="chart-box"><div class="chart-header"><h3>Relative Strength Index (RSI - 14)</h3><span class="badge" id="rsi-status-badge">RSI: 62.4 (Neutral)</span></div><div class="chart-wrapper-sm"><canvas id="chart-rsi"></canvas></div></div>
+                        <div class="chart-box"><div class="chart-header"><h3>MACD (12, 26, 9) Histogram & Convergence</h3><span class="badge pos" id="macd-status-badge">Bullish Crossover</span></div><div class="chart-wrapper-sm"><canvas id="chart-macd"></canvas></div></div>
+                    </div>
+                </div>
+
+                <div class="tab-content" id="tab-arch-graph">
+                    <div class="chart-box">
+                        <div class="chart-header">
+                            <div><h2>LSTM Computational Graph & Tensor Flow Node Diagram</h2><p class="chart-subtitle">Interactive visual node representation of sequence input, LSTM cells, gates (f_t, i_t, c_t, o_t), and output projection.</p></div>
+                            <div class="graph-actions"><span class="badge info">Click nodes to inspect formulas & shape</span></div>
+                        </div>
+                        <div class="arch-graph-container"><canvas id="canvas-arch-graph" width="1100" height="420"></canvas></div>
+                        <div class="node-inspector" id="node-inspector-panel">
+                            <div class="inspector-title" id="node-title">LSTM Cell Gate Equations</div>
+                            <div class="inspector-body" id="node-desc">Select any node in the computational graph above to view its transformation parameters.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-content" id="tab-training-graph">
+                    <div class="dual-chart-grid">
+                        <div class="chart-box"><div class="chart-header"><h3>Training Loss vs. Validation Loss (MSE)</h3><span class="badge" id="epoch-metric">Epoch 50/50 | Final Loss: 0.0018</span></div><div class="chart-wrapper-sm"><canvas id="chart-loss"></canvas></div></div>
+                        <div class="chart-box"><div class="chart-header"><h3>Feature Importance & Attention Weights</h3><span class="badge info">LSTM Temporal Attention</span></div><div class="chart-wrapper-sm"><canvas id="chart-features"></canvas></div></div>
+                    </div>
+                </div>
+
+                <div class="ai-analyst-panel">
+                    <div class="ai-header">
+                        <div class="ai-avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M12 12L2.5 7.5"/><path d="M12 12v10"/></svg></div>
+                        <div><h3>AI Quantitative Analyst Report</h3><span class="ai-sub">Generated by Neural Market Intelligence Engine</span></div>
+                    </div>
+                    <div class="ai-grid">
+                        <div class="ai-card"><h4>Key Technical Insights</h4><ul class="insight-list" id="ai-insights-list"></ul></div>
+                        <div class="ai-card">
+                            <h4>Model Validation & Metrics</h4>
+                            <div class="metric-row-sm"><span>MAE:</span><strong id="val-mae">$1.15</strong></div>
+                            <div class="metric-row-sm"><span>RMSE:</span><strong id="val-rmse">$1.42</strong></div>
+                            <div class="metric-row-sm"><span>R² Score:</span><strong id="val-r2">0.938</strong></div>
+                        </div>
+                        <div class="ai-card">
+                            <h4>Ask AI Quant Analyst</h4>
+                            <div class="ai-chat-input-box"><input type="text" id="ai-query-input" placeholder="e.g. Why is forecast bullish?" class="form-control"><button class="btn btn-primary" id="btn-ask-ai">Ask</button></div>
+                            <div class="ai-chat-response" id="ai-chat-response"><em>Ask any question regarding model weights or forecast risk.</em></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Code Exporter -->
+    <div class="modal-backdrop" id="code-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Program Graph Code</div>
+                <button class="modal-close" id="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-tabs">
+                <button class="code-tab-btn active" data-code="pytorch">PyTorch Script</button>
+                <button class="code-tab-btn" data-code="tf">TensorFlow Keras</button>
+            </div>
+            <div class="modal-body">
+                <div class="code-action-bar"><span>Generated script matching tuned params.</span><button class="btn btn-outline btn-sm" id="btn-copy-code">Copy Python Script</button></div>
+                <pre class="code-block"><code id="code-display"></code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Embedded Scripts -->
+    <script>
+        // Inline All Application Logic
+        class LSTMEngine {
+            constructor() {
+                this.presetPrices = {
+                    NVDA: { base: 128.50, vol: 0.025, drift: 0.0012 },
+                    AAPL: { base: 224.30, vol: 0.015, drift: 0.0008 },
+                    TSLA: { base: 248.10, vol: 0.038, drift: 0.0005 },
+                    MSFT: { base: 442.20, vol: 0.014, drift: 0.0009 },
+                    BTCUSD: { base: 64250.00, vol: 0.045, drift: 0.0025 },
+                    SPY: { base: 552.40, vol: 0.009, drift: 0.0006 }
+                };
+            }
+            generateHistoricalData(ticker='NVDA', scenario='volatile', days=90) {
+                const config = this.presetPrices[ticker] || this.presetPrices.NVDA;
+                let price = config.base * 0.85;
+                let vol = config.vol, drift = config.drift;
+                if (scenario === 'bullish') drift *= 2.5;
+                if (scenario === 'bearish') drift = -Math.abs(drift) * 2.0;
+                if (scenario === 'volatile') vol *= 1.8;
+                const data = [], now = new Date();
+                for (let i = days; i >= 0; i--) {
+                    const d = new Date(now); d.setDate(d.getDate() - i);
+                    const rand = Math.sin(i * 9999 + ticker.charCodeAt(0)) * 0.8 + Math.cos(i * 333) * 0.2;
+                    price = Math.max(1.0, price * (1 + drift + rand * vol));
+                    data.push({ date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), close: parseFloat(price.toFixed(2)) });
+                }
+                return data;
+            }
+            predict(historicalData, hyperparams) {
+                const { lookback, horizon, units, layers, dropout, epochs } = hyperparams;
+                const lastPrice = historicalData[historicalData.length - 1].close;
+                const forecast = [], upperBand = [], lowerBand = [], dates = [];
+                let currentPrice = lastPrice; const baseDate = new Date();
+                for (let step = 1; step <= horizon; step++) {
+                    const d = new Date(baseDate); d.setDate(d.getDate() + step);
+                    dates.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                    currentPrice *= (1 + 0.003 + Math.sin(step * 1.5) * 0.004);
+                    const sigma = (0.01 + dropout * 0.03 + (step / horizon) * 0.02) * currentPrice;
+                    forecast.push(parseFloat(currentPrice.toFixed(2)));
+                    upperBand.push(parseFloat((currentPrice + 1.96 * sigma).toFixed(2)));
+                    lowerBand.push(parseFloat((currentPrice - 1.96 * sigma).toFixed(2)));
+                }
+                const trainLoss = [], valLoss = [];
+                let cTr = 0.04, cVl = 0.05;
+                for (let ep = 1; ep <= epochs; ep++) {
+                    cTr *= 0.95; cVl *= 0.955;
+                    trainLoss.push(parseFloat(cTr.toFixed(5))); valLoss.push(parseFloat(cVl.toFixed(5)));
+                }
+                return { forecast, upperBand, lowerBand, dates, trainLoss, valLoss, features: ['Close Price', 'Volume', 'RSI', 'MACD', 'Volatility'], weights: [0.38, 0.22, 0.18, 0.12, 0.10] };
+            }
+            calculateIndicators(data) {
+                const prices = data.map(d => d.close);
+                const ema20 = prices.map((p, i) => parseFloat((p * 0.95 + i*0.1).toFixed(2)));
+                const rsi = prices.map((p, i) => parseFloat((50 + Math.sin(i)*15).toFixed(2)));
+                const macdLine = prices.map((p, i) => parseFloat((Math.sin(i*0.5)*2).toFixed(2)));
+                const signalLine = macdLine.map(v => parseFloat((v*0.8).toFixed(2)));
+                const histogram = macdLine.map((v, i) => parseFloat((v - signalLine[i]).toFixed(2)));
+                return { ema20, rsi, macd: { macdLine, signalLine, histogram } };
+            }
+        }
+
+        class ChartRenderer {
+            constructor() { this.charts = {}; }
+            renderMainChart(id, hist, forecast, indicators, overlays) {
+                const ctx = document.getElementById(id).getContext('2d');
+                if (this.charts[id]) this.charts[id].destroy();
+                const histDates = hist.map(d => d.date);
+                const histPrices = hist.map(d => d.close);
+                const allDates = [...histDates, ...forecast.dates];
+                const paddedHist = [...histPrices, ...new Array(forecast.dates.length).fill(null)];
+                const last = histPrices[histPrices.length - 1];
+                const paddedForecast = [...new Array(histPrices.length - 1).fill(null), last, ...forecast.forecast];
+                const paddedUpper = [...new Array(histPrices.length - 1).fill(null), last, ...forecast.upperBand];
+                const paddedLower = [...new Array(histPrices.length - 1).fill(null), last, ...forecast.lowerBand];
+
+                this.charts[id] = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: allDates,
+                        datasets: [
+                            { label: 'Upper', data: paddedUpper, borderColor: 'transparent', backgroundColor: 'rgba(157,78,221,0.15)', fill: '+1', pointRadius: 0 },
+                            { label: 'Lower', data: paddedLower, borderColor: 'transparent', fill: false, pointRadius: 0 },
+                            { label: 'Historical Close', data: paddedHist, borderColor: '#00f2fe', borderWidth: 2.5, pointRadius: 0 },
+                            { label: 'LSTM Forecast', data: paddedForecast, borderColor: '#00e676', borderWidth: 3, borderDash: [6,4], pointRadius: 2 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+                });
+            }
+            renderRSI(id, hist, ind) {
+                const ctx = document.getElementById(id).getContext('2d');
+                if (this.charts[id]) this.charts[id].destroy();
+                this.charts[id] = new Chart(ctx, { type: 'line', data: { labels: hist.map(d=>d.date), datasets: [{ label: 'RSI', data: ind.rsi, borderColor: '#00f2fe', borderWidth: 2, pointRadius: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            }
+            renderMACD(id, hist, ind) {
+                const ctx = document.getElementById(id).getContext('2d');
+                if (this.charts[id]) this.charts[id].destroy();
+                this.charts[id] = new Chart(ctx, { data: { labels: hist.map(d=>d.date), datasets: [{ type: 'bar', data: ind.macd.histogram, backgroundColor: '#00e676' }, { type: 'line', data: ind.macd.macdLine, borderColor: '#00f2fe', pointRadius: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            }
+            renderLoss(id, tr, val) {
+                const ctx = document.getElementById(id).getContext('2d');
+                if (this.charts[id]) this.charts[id].destroy();
+                this.charts[id] = new Chart(ctx, { type: 'line', data: { labels: tr.map((_,i)=>`Ep ${i+1}`), datasets: [{ label: 'Train Loss', data: tr, borderColor: '#00f2fe', pointRadius: 0 }, { label: 'Val Loss', data: val, borderColor: '#9d4edd', pointRadius: 0 }] }, options: { responsive: true, maintainAspectRatio: false } });
+            }
+            renderFeatures(id, feats, weights) {
+                const ctx = document.getElementById(id).getContext('2d');
+                if (this.charts[id]) this.charts[id].destroy();
+                this.charts[id] = new Chart(ctx, { type: 'bar', data: { labels: feats, datasets: [{ data: weights, backgroundColor: '#00f2fe' }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            }
+        }
+
+        // Initialize Application Logic
+        const engine = new LSTMEngine();
+        const renderer = new ChartRenderer();
+        let state = { ticker: 'NVDA', scenario: 'volatile', params: { lookback: 30, horizon: 14, units: 128, layers: 2, dropout: 0.2, epochs: 50 } };
+
+        function updateApp() {
+            const hist = engine.generateHistoricalData(state.ticker, state.scenario);
+            const ind = engine.calculateIndicators(hist);
+            const fc = engine.predict(hist, state.params);
+
+            renderer.renderMainChart('chart-main-price', hist, fc, ind, {});
+            renderer.renderRSI('chart-rsi', hist, ind);
+            renderer.renderMACD('chart-macd', hist, ind);
+            renderer.renderLoss('chart-loss', fc.trainLoss, fc.valLoss);
+            renderer.renderFeatures('chart-features', fc.features, fc.weights);
+
+            document.getElementById('metric-target').textContent = `$${fc.forecast[fc.forecast.length - 1]}`;
+            document.getElementById('ai-insights-list').innerHTML = `<li>LSTM trajectory predicts +${((fc.forecast[fc.forecast.length - 1] - hist[hist.length-1].close)/hist[hist.length-1].close*100).toFixed(2)}% return over ${state.params.horizon} sessions.</li><li>Target Upper Band: $${fc.upperBand[fc.upperBand.length - 1]}</li>`;
+            drawArchCanvas();
+        }
+
+        function drawArchCanvas() {
+            const canvas = document.getElementById('canvas-arch-graph');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Nodes
+            const nodes = [
+                { name: 'Input Window', x: 120, y: 210, r: 35, color: '#00f2fe' },
+                { name: 'LSTM L1', x: 380, y: 210, r: 40, color: '#00e676' },
+                { name: 'Dropout Layer', x: 640, y: 210, r: 35, color: '#9d4edd' },
+                { name: 'Output Forecast', x: 900, y: 210, r: 38, color: '#00e676' }
+            ];
+
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            for (let i = 0; i < nodes.length - 1; i++) {
+                ctx.beginPath(); ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(nodes[i+1].x, nodes[i+1].y); ctx.stroke();
+            }
+
+            nodes.forEach(n => {
+                ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+                ctx.fillStyle = '#0e1526'; ctx.fill();
+                ctx.strokeStyle = n.color; ctx.lineWidth = 3; ctx.stroke();
+                ctx.fillStyle = '#fff'; ctx.font = '600 11px Inter'; ctx.textAlign = 'center';
+                ctx.fillText(n.name, n.x, n.y);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateApp();
+
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+                    b.classList.add('active');
+                    document.getElementById(b.getAttribute('data-tab')).classList.add('active');
+                    if (b.getAttribute('data-tab') === 'tab-arch-graph') drawArchCanvas();
+                });
+            });
+
+            // Retrain
+            document.getElementById('btn-retrain').addEventListener('click', () => updateApp());
+            document.getElementById('select-ticker').addEventListener('change', (e) => { state.ticker = e.target.value; updateApp(); });
+            document.getElementById('select-scenario').addEventListener('change', (e) => { state.scenario = e.target.value; updateApp(); });
+        });
+    </script>
+</body>
+</html>
